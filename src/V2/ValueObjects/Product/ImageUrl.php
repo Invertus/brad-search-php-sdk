@@ -124,7 +124,10 @@ final readonly class ImageUrl extends ValueObject
             );
         }
 
-        if (!preg_match('/^https?:\/\/.+/', $url)) {
+        // false: the URL cannot be parsed at all, e.g. it has no host.
+        $path = parse_url($url, PHP_URL_PATH);
+
+        if ($path === false || !preg_match('/^https?:\/\/.+/', $url)) {
             throw new InvalidProductException(
                 sprintf('The %s URL must be a valid HTTP or HTTPS URL.', $fieldName),
                 $fieldName,
@@ -132,7 +135,6 @@ final readonly class ImageUrl extends ValueObject
             );
         }
 
-        $path = parse_url($url, PHP_URL_PATH);
         if ($path !== null && $path !== '') {
             $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
             if ($extension !== '' && !in_array($extension, self::VALID_EXTENSIONS, true)) {

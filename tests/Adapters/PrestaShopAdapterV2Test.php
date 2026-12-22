@@ -1722,6 +1722,30 @@ class PrestaShopAdapterV2Test extends TestCase
         ];
     }
 
+    public function testBadImageUrlFailsOnlyItsOwnProduct(): void
+    {
+        $broken = $this->getMinimalProductData('2', 'BROKEN');
+        $broken['imageUrl']['small'] = 'http:///images/small.jpg';
+
+        $result = $this->adapter->transform(['products' => [$this->getMinimalProductData('1', 'OK'), $broken]]);
+
+        $this->assertCount(1, $result['products']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame('2', $result['errors'][0]['product_id']);
+    }
+
+    public function testWronglyTypedFieldFailsOnlyItsOwnProduct(): void
+    {
+        $broken = $this->getMinimalProductData('2', 'BROKEN');
+        $broken['localizedNames'] = 'Test Product';
+
+        $result = $this->adapter->transform(['products' => [$this->getMinimalProductData('1', 'OK'), $broken]]);
+
+        $this->assertCount(1, $result['products']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame('2', $result['errors'][0]['product_id']);
+    }
+
     /**
      * Helper method to get minimal variant data.
      *
@@ -1774,6 +1798,16 @@ class PrestaShopAdapterV2Test extends TestCase
             'categories' => [],
             'variants' => [],
         ];
+    }
+
+    public function testPageWhereNoProductBuildsBecauseOfATypeErrorThrows(): void
+    {
+        $broken = $this->getMinimalProductData('2', 'BROKEN');
+        $broken['localizedNames'] = 'Test Product';
+
+        $this->expectException(\TypeError::class);
+
+        $this->adapter->transform(['products' => [$broken]]);
     }
 }
 

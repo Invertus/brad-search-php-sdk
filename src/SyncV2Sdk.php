@@ -8,6 +8,7 @@ use BradSearch\SyncSdk\Client\HttpClient;
 use BradSearch\SyncSdk\Client\Transport\Transport;
 use BradSearch\SyncSdk\Config\SyncConfig;
 use BradSearch\SyncSdk\Config\SyncConfigV2;
+use BradSearch\SyncSdk\Exceptions\NotFoundException;
 use BradSearch\SyncSdk\V2\ValueObjects\BulkOperations\BulkOperationsRequest;
 use BradSearch\SyncSdk\V2\ValueObjects\Index\IndexCreateRequest;
 use BradSearch\SyncSdk\V2\ValueObjects\Normalize\NormalizeRequest;
@@ -181,13 +182,23 @@ class SyncV2Sdk
      * Delete a specific index version.
      *
      * @param  int  $version  The version number to delete
-     * @return array<string, mixed> Raw API response with status and message
+     * @return array<string, mixed> Raw API response with status and message.
+     *                              A version that is already gone counts as deleted.
      */
     public function deleteIndexVersion(int $version): array
     {
-        return $this->getHttpClient()->delete(
-            $this->baseApiPath . 'index/version/' . $version
-        );
+        try {
+            return $this->getHttpClient()->delete(
+                $this->baseApiPath . 'index/version/' . $version
+            );
+        } catch (NotFoundException $e) {
+            // A retry after a lost reply lands here. Any other 404 (wrong URL) still throws.
+            if (! str_contains($e->getMessage(), 'Index version not found')) {
+                throw $e;
+            }
+
+            return ['status' => 'success', 'message' => 'Index version not found, nothing to delete'];
+        }
     }
 
     /**

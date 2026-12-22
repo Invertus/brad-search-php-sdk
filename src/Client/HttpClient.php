@@ -128,7 +128,8 @@ class HttpClient
             method: $method,
             url: rtrim($this->config->baseUrl, '/') . '/' . ltrim($endpoint, '/'),
             headers: $headers,
-            body: $data === null ? null : json_encode($data, JSON_THROW_ON_ERROR),
+            // One broken byte in one product must not cost the whole batch: it is replaced with U+FFFD.
+            body: $data === null ? null : json_encode($data, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
             timeout: $this->config->timeout,
             connectTimeout: $this->config->connectTimeout,
             verifySSL: $this->config->verifySSL,

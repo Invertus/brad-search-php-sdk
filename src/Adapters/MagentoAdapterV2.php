@@ -101,6 +101,7 @@ class MagentoAdapterV2
 
         $this->errors = [];
         $products = [];
+        $fault = null;
 
         foreach ($items as $index => $item) {
             if (!is_array($item)) {
@@ -108,7 +109,10 @@ class MagentoAdapterV2
             }
             try {
                 $products[] = $this->transformProduct($item);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
+                if ($e instanceof \Error) {
+                    $fault ??= $e;
+                }
                 $this->errors[] = [
                     'type' => 'transformation_error',
                     'product_index' => $index,
@@ -117,6 +121,12 @@ class MagentoAdapterV2
                     'exception' => get_class($e),
                 ];
             }
+        }
+
+        // Nothing built and a type or code error among the causes: the feed or the SDK is broken,
+        // not one product. Rethrow, so the caller does not read the page as products that are gone.
+        if ($products === [] && $fault !== null) {
+            throw $fault;
         }
 
         return $this->buildResult($products);
@@ -218,6 +228,7 @@ class MagentoAdapterV2
         }
 
         $products = [];
+        $fault = null;
 
         foreach ($bySku as $views) {
             $firstFailure = null;
@@ -234,7 +245,10 @@ class MagentoAdapterV2
                     $products[] = $this->buildProduct($base['item'], $base['locale'], $extraFields);
                     $firstFailure = null;
                     break;
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
+                    if ($e instanceof \Error) {
+                        $fault ??= $e;
+                    }
                     $firstFailure ??= ['view' => $base, 'exception' => $e];
                 }
             }
@@ -249,6 +263,12 @@ class MagentoAdapterV2
                     'store_view' => $firstFailure['view']['storeCode'],
                 ];
             }
+        }
+
+        // Nothing built and a type or code error among the causes: the feed or the SDK is broken,
+        // not one product. Rethrow, so the caller does not read the page as products that are gone.
+        if ($products === [] && $fault !== null) {
+            throw $fault;
         }
 
         return $this->buildResult($products);

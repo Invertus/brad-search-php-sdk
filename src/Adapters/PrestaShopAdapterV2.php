@@ -54,6 +54,7 @@ class PrestaShopAdapterV2
 
         $this->errors = [];
         $products = [];
+        $fault = null;
 
         foreach ($prestaShopData['products'] as $index => $product) {
             if (!is_array($product)) {
@@ -61,7 +62,10 @@ class PrestaShopAdapterV2
             }
             try {
                 $products[] = $this->transformProduct($product);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
+                if ($e instanceof \Error) {
+                    $fault ??= $e;
+                }
                 $this->errors[] = [
                     'type' => 'transformation_error',
                     'product_index' => $index,
@@ -70,6 +74,12 @@ class PrestaShopAdapterV2
                     'exception' => get_class($e),
                 ];
             }
+        }
+
+        // Nothing built and a type or code error among the causes: the feed or the SDK is broken,
+        // not one product. Rethrow, so the caller does not read the page as products that are gone.
+        if ($products === [] && $fault !== null) {
+            throw $fault;
         }
 
         $request = null;

@@ -1466,4 +1466,30 @@ class PrestaShopAdapterTest extends TestCase
         $this->assertArrayNotHasKey('createdAt', $product);
         $this->assertArrayNotHasKey('updatedAt', $product);
     }
+
+    public function testWronglyTypedFieldFailsOnlyItsOwnProduct(): void
+    {
+        $product = [
+            'remoteId' => '1',
+            'sku' => 'OK',
+            'price' => '1.00',
+            'basePrice' => '1.00',
+            'priceTaxExcluded' => '1.00',
+            'basePriceTaxExcluded' => '1.00',
+        ];
+        $broken = ['remoteId' => '2', 'localizedNames' => 'Test Product'] + $product;
+
+        $result = $this->adapter->transform(['products' => [$product, $broken]]);
+
+        $this->assertCount(1, $result['products']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame('2', $result['errors'][0]['product_id']);
+    }
+
+    public function testPageWhereNoProductBuildsBecauseOfATypeErrorThrows(): void
+    {
+        $this->expectException(\TypeError::class);
+
+        $this->adapter->transform(['products' => [['remoteId' => '2', 'sku' => 'BROKEN', 'localizedNames' => 'Test Product', 'price' => '1.00', 'basePrice' => '1.00', 'priceTaxExcluded' => '1.00', 'basePriceTaxExcluded' => '1.00']]]);
+    }
 }

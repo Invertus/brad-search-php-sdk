@@ -50,6 +50,11 @@ class AdapterUtilsTest extends TestCase
         $this->assertSame([], $result);
     }
 
+    public function testUnparsableUrlIsNotAPlaceholderImage(): void
+    {
+        $this->assertFalse(AdapterUtils::isPlaceholderImage('http:///images/small.jpg'));
+    }
+
     public function testExtractNestedImageUrl(): void
     {
         $data = [
