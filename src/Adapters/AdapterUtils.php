@@ -52,7 +52,7 @@ final class AdapterUtils
     {
         $path = parse_url($url, PHP_URL_PATH);
 
-        return $path !== null && str_contains($path, '/placeholder/');
+        return is_string($path) && str_contains($path, '/placeholder/');
     }
 
     /**

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace BradSearch\SyncSdk\Tests;
 
+use BradSearch\SyncSdk\Client\HttpClient;
 use BradSearch\SyncSdk\Client\RetryPolicy;
 use BradSearch\SyncSdk\Client\Transport\HttpResponse;
+use BradSearch\SyncSdk\Config\SyncConfig;
 use BradSearch\SyncSdk\Config\SyncConfigV2;
 use BradSearch\SyncSdk\Exceptions\ApiException;
+use BradSearch\SyncSdk\Exceptions\NotFoundException;
 use BradSearch\SyncSdk\SyncV2Sdk;
 use BradSearch\SyncSdk\Tests\Client\Support\FakeTransport;
 use BradSearch\SyncSdk\V2\ValueObjects\BulkOperations\BulkOperation;
@@ -174,5 +177,50 @@ class SyncV2SdkTransportTest extends TestCase
                 ),
             ]),
         ]);
+    }
+
+    public function testOneBrokenByteDoesNotFailTheBatch(): void
+    {
+        $config = new SyncConfig(baseUrl: 'https://api.example.com', authToken: 'secret');
+        $transport = new FakeTransport([new HttpResponse(200, '{}')]);
+
+        (new HttpClient($config, $transport))->post('bulk', ['products' => [['name' => "Caf\xE9"], ['name' => 'Tea']]]);
+
+        $this->assertSame(
+            ['products' => [['name' => "Caf\u{FFFD}"], ['name' => 'Tea']]],
+            json_decode((string) $transport->requests[0]->body, true, 512, JSON_THROW_ON_ERROR)
+        );
+    }
+
+    public function testDeletingAnIndexVersionThatIsGoneSucceeds(): void
+    {
+        $transport = new FakeTransport([
+            new HttpResponse(502, 'bad gateway'),
+            new HttpResponse(404, '{"status":"error","error":"Index version not found"}'),
+        ]);
+        $sdk = new SyncV2Sdk(new SyncConfigV2(
+            appId: '123e4567-e89b-12d3-a456-426614174000',
+            apiUrl: 'https://api.example.com',
+            token: 'secret',
+            retryPolicy: new RetryPolicy(maxAttempts: 2, baseDelaySeconds: 0.001, maxDelaySeconds: 0.001),
+        ), $transport);
+
+        $result = $sdk->deleteIndexVersion(3);
+
+        $this->assertSame('success', $result['status']);
+        $this->assertCount(2, $transport->requests);
+    }
+
+    public function testDeletingAnIndexVersionStillFailsOnAnUnrelatedNotFound(): void
+    {
+        $sdk = new SyncV2Sdk(new SyncConfigV2(
+            appId: '123e4567-e89b-12d3-a456-426614174000',
+            apiUrl: 'https://api.example.com',
+            token: 'secret',
+        ), new FakeTransport([new HttpResponse(404, '404 page not found')]));
+
+        $this->expectException(NotFoundException::class);
+
+        $sdk->deleteIndexVersion(3);
     }
 }

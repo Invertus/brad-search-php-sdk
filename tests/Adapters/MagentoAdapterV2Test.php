@@ -71,6 +71,78 @@ class MagentoAdapterV2Test extends TestCase
         $this->assertSame('transformation_error', $result['errors'][0]['type']);
     }
 
+    public function testBadImageUrlFailsOnlyItsOwnProduct(): void
+    {
+        $data = $this->wrapMagentoData([
+            $this->buildMinimalProduct(['id' => 2, 'image_optimized' => 'http:///images/small.jpg']),
+            $this->buildMinimalProduct(),
+        ]);
+
+        $result = $this->adapter->transform($data);
+
+        $this->assertCount(1, $result['products']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame('2', $result['errors'][0]['product_id']);
+    }
+
+    public function testWronglyTypedFieldFailsOnlyItsOwnProduct(): void
+    {
+        $data = $this->wrapMagentoData([
+            $this->buildMinimalProduct(['id' => 2, 'categories' => [['name' => 2026, 'level' => 2]]]),
+            $this->buildMinimalProduct(),
+        ]);
+
+        $result = $this->adapter->transform($data);
+
+        $this->assertCount(1, $result['products']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame('2', $result['errors'][0]['product_id']);
+    }
+
+    public function testStoreViewMapWronglyTypedFieldFailsOnlyItsOwnProduct(): void
+    {
+        $adapter = new MagentoAdapterV2(['lv_store' => 'lv-LV']);
+
+        $result = $adapter->transform([
+            MagentoAdapterV2::STORE_VIEWS_KEY => [
+                'lv_store' => $this->wrapMagentoData([
+                    $this->buildMinimalProduct(['id' => 2, 'sku' => 'BROKEN', 'categories' => [['name' => 2026, 'level' => 2]]]),
+                    $this->buildMinimalProduct(['sku' => 'OK']),
+                ]),
+            ],
+        ]);
+
+        $this->assertCount(1, $result['products']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame('2', $result['errors'][0]['product_id']);
+    }
+
+    public function testPageWhereNoProductBuildsBecauseOfATypeErrorThrows(): void
+    {
+        $data = $this->wrapMagentoData([
+            $this->buildMinimalProduct(['categories' => [['name' => 2026, 'level' => 2]]]),
+        ]);
+
+        $this->expectException(\TypeError::class);
+
+        $this->adapter->transform($data);
+    }
+
+    public function testStoreViewMapPageWhereNoProductBuildsBecauseOfATypeErrorThrows(): void
+    {
+        $adapter = new MagentoAdapterV2(['lv_store' => 'lv-LV']);
+
+        $this->expectException(\TypeError::class);
+
+        $adapter->transform([
+            MagentoAdapterV2::STORE_VIEWS_KEY => [
+                'lv_store' => $this->wrapMagentoData([
+                    $this->buildMinimalProduct(['categories' => [['name' => 2026, 'level' => 2]]]),
+                ]),
+            ],
+        ]);
+    }
+
     public function testTransformSupportsStandardProductsKey(): void
     {
         $data = [

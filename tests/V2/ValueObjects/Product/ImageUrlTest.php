@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BradSearch\SyncSdk\Tests\V2\ValueObjects\Product;
 
 use BradSearch\SyncSdk\V2\Exceptions\InvalidArgumentException;
+use BradSearch\SyncSdk\V2\Exceptions\InvalidProductException;
 use BradSearch\SyncSdk\V2\ValueObjects\Product\ImageUrl;
 use BradSearch\SyncSdk\V2\ValueObjects\ValueObject;
 use JsonSerializable;
@@ -487,6 +488,13 @@ class ImageUrlTest extends TestCase
         $imageUrl = new ImageUrl($url, $url);
 
         $this->assertEquals($url, $imageUrl->small);
+    }
+
+    public function testThrowsExceptionForUrlThatCannotBeParsed(): void
+    {
+        $this->expectException(InvalidProductException::class);
+
+        new ImageUrl('http:///images/small.jpg', 'https://shop.com/medium.jpg');
     }
 
     public function testMatchesApiImageUrlStructure(): void
